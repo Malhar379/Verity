@@ -4,10 +4,6 @@ from sentence_transformers import SentenceTransformer
 
 
 class VectorRetriever:
-    """
-    Creates embeddings, stores them in FAISS,
-    and retrieves relevant document chunks.
-    """
 
     def __init__(
         self,
@@ -18,10 +14,6 @@ class VectorRetriever:
         self.chunks = []
 
     def build_index(self, chunks: list[dict]) -> None:
-        """
-        Convert document chunks into embeddings
-        and store them in a FAISS index.
-        """
 
         if not chunks:
             raise ValueError("No document chunks provided.")
@@ -57,10 +49,6 @@ class VectorRetriever:
         top_k: int = 3,
         threshold: float = 0.35
     ) -> list[dict]:
-        """
-        Retrieve the most relevant chunks for a query.
-        Results below the similarity threshold are discarded.
-        """
 
         if self.index is None:
             raise RuntimeError(
