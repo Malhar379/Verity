@@ -93,16 +93,15 @@ def is_abstention(answer):
     answer = answer.lower()
 
     refusal_phrases = [
-        "couldn't find",
-        "not available",
-        "not present",
-        "not provided",
-        "do not contain",
-        "does not contain",
-        "cannot find",
-        "can't find",
-        "insufficient information"
+    "couldn't find", "cannot find", "can't find",
+    "not available", "not present", "not provided",
+    "do not contain", "does not contain",
+    "insufficient information",
+    "no mention", "not mentioned", "does not mention", "doesn't mention",
+    "no information", "not explicitly", "not stated", "not specified",
+
     ]
+
 
     return any(phrase in answer for phrase in refusal_phrases)
 
@@ -306,10 +305,11 @@ def run_evaluation(sweep_only=False):
             f1 = calculate_token_f1(expected_answer, answer)
             f1_scores.append(f1)
 
-            keyword_score = keyword_fraction(
-                answer,
-                question_data.get("keywords", [])
-            )
+            keyword_score = 0.0 if abstained else keyword_fraction(
+                
+                answer, question_data.get("keywords", [])
+                
+                )
             keyword_scores.append(keyword_score)
 
             print(f"Expected answer: {expected_answer}")

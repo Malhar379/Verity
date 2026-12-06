@@ -1,4 +1,4 @@
-CHUNK_SIZE = 150               
-CHUNK_OVERLAP = 30             
+CHUNK_SIZE = 60              
+CHUNK_OVERLAP = 15         
 TOP_K = 3                      
-SIMILARITY_THRESHOLD = 0.35    
+SIMILARITY_THRESHOLD = 0.25   
