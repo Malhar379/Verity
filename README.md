@@ -4,8 +4,6 @@ Ask questions about your documents and get answers with the sources they came fr
 
 Built with FastAPI, sentence-transformers, FAISS and a local LLM (Ollama).
 
-![Verity answering a question with sources](images/answer.png)
-
 ## How it works
 
 ```
