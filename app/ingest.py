@@ -1,11 +1,10 @@
 from pathlib import Path
 from pypdf import PdfReader
 
+from app.config import CHUNK_SIZE, CHUNK_OVERLAP
+
 
 def load_document(file_path: str | Path) -> str:
-    """
-    Load a TXT or PDF document and return its extracted text.
-    """
 
     file_path = Path(file_path)
 
@@ -33,12 +32,9 @@ def load_document(file_path: str | Path) -> str:
 
 def chunk_text(
     text: str,
-    chunk_size: int = 500,
-    overlap: int = 100
+    chunk_size: int = CHUNK_SIZE,
+    overlap: int = CHUNK_OVERLAP
 ) -> list[str]:
-    """
-    Split text into overlapping chunks using word boundaries.
-    """
 
     if chunk_size <= 0:
         raise ValueError("chunk_size must be positive")
@@ -72,12 +68,14 @@ def chunk_text(
 
 def process_document(
     file_path: str | Path,
-    chunk_size: int = 500,
-    overlap: int = 100
+    chunk_size: int = CHUNK_SIZE,
+    overlap: int = CHUNK_OVERLAP,
+    source_name: str | None = None
 ) -> list[dict]:
-    """
-    Load a document, split it into chunks,
-    and attach source metadata.
+    """Load a document and split it into chunks with metadata.
+
+    source_name lets the caller supply the real filename (for example the
+    name of an uploaded file), because the file on disk may be a temp file.
     """
 
     file_path = Path(file_path)
@@ -90,12 +88,14 @@ def process_document(
         overlap=overlap
     )
 
+    source = source_name or file_path.name
+
     processed_chunks = []
 
     for index, chunk in enumerate(chunks):
         processed_chunks.append({
             "text": chunk,
-            "source": file_path.name,
+            "source": source,
             "chunk_id": index
         })
 
