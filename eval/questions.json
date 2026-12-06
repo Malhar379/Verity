@@ -1,0 +1,108 @@
+
+[
+  {
+    "id": 1,
+    "document": "python_basics.txt",
+    "category": "factual",
+    "question": "Which NumPy function creates an array filled with zeros?",
+    "expected_answer": "np.zeros() creates an array filled with zeros."
+  },
+  {
+    "id": 2,
+    "document": "python_basics.txt",
+    "category": "factual",
+    "question": "Which NumPy function generates evenly spaced values between two endpoints?",
+    "expected_answer": "np.linspace() generates evenly spaced values between two endpoints."
+  },
+  {
+    "id": 3,
+    "document": "python_basics.txt",
+    "category": "factual",
+    "question": "Which NumPy function calculates the standard deviation?",
+    "expected_answer": "np.std() calculates the standard deviation."
+  },
+  {
+    "id": 4,
+    "document": "python_basics.txt",
+    "category": "factual",
+    "question": "Which Matplotlib function creates a histogram?",
+    "expected_answer": "plt.hist() creates a histogram."
+  },
+  {
+    "id": 5,
+    "document": "python_basics.txt",
+    "category": "factual",
+    "question": "Which function changes the shape of a NumPy array?",
+    "expected_answer": "np.reshape() changes the shape of an array without changing its elements."
+  },
+  {
+    "id": 6,
+    "document": "python_basics.txt",
+    "category": "factual",
+    "question": "Which Matplotlib function creates scatter plots?",
+    "expected_answer": "plt.scatter() creates scatter plots."
+  },
+  {
+    "id": 7,
+    "document": "machine_learning.txt",
+    "category": "conceptual",
+    "question": "What is supervised learning?",
+    "expected_answer": "Supervised learning uses labeled training data containing input features and known target outputs."
+  },
+  {
+    "id": 8,
+    "document": "machine_learning.txt",
+    "category": "conceptual",
+    "question": "What is the difference between overfitting and underfitting?",
+    "expected_answer": "Overfitting occurs when a model learns training data too closely, including noise. Underfitting occurs when a model is too simple to capture important patterns."
+  },
+  {
+    "id": 9,
+    "document": "machine_learning.txt",
+    "category": "conceptual",
+    "question": "What is the purpose of a validation dataset?",
+    "expected_answer": "Validation data helps tune model parameters and select suitable configurations."
+  },
+  {
+    "id": 10,
+    "document": "machine_learning.txt",
+    "category": "multi_part",
+    "question": "Name three supervised learning algorithms mentioned in the document.",
+    "expected_answer": "Linear Regression, Logistic Regression, and Decision Trees are three supervised learning algorithms mentioned."
+  },
+  {
+    "id": 11,
+    "document": "machine_learning.txt",
+    "category": "multi_part",
+    "question": "What are accuracy, precision, and recall used for?",
+    "expected_answer": "They are metrics used to evaluate machine learning model performance."
+  },
+  {
+    "id": 12,
+    "document": "data_science.txt",
+    "category": "cross_document",
+    "question": "Which programming language and numerical computing library are mentioned in both the Python and data science documents?",
+    "expected_answer": "Python and NumPy."
+  },
+  {
+    "id": 13,
+    "document": "data_science.txt",
+    "category": "cross_document",
+    "question": "How does data preprocessing support machine learning?",
+    "expected_answer": "Data preprocessing prepares raw data through operations such as handling missing values, removing duplicates, encoding categorical variables, and scaling numerical features."
+  },
+  {
+    "id": 14,
+    "document": null,
+    "category": "unanswerable",
+    "question": "Who invented the Python programming language?",
+    "expected_answer": "The provided documents do not contain this information."
+  },
+  {
+    "id": 15,
+    "document": null,
+    "category": "unanswerable",
+    "question": "What is the population of India?",
+    "expected_answer": "The provided documents do not contain this information."
+  }
+]

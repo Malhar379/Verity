@@ -1,0 +1,55 @@
+
+INTRODUCTION TO DATA SCIENCE
+
+Data science combines statistics, programming, mathematics, and domain knowledge to extract useful insights from data.
+
+DATA SCIENCE WORKFLOW
+
+A typical data science project involves the following stages:
+
+1. Data Collection
+
+Data is gathered from sources such as databases, spreadsheets, APIs, surveys, and sensors.
+
+2. Data Cleaning
+
+Data cleaning involves identifying and correcting missing values, duplicate records, inconsistent formats, and incorrect entries.
+
+3. Exploratory Data Analysis
+
+Exploratory Data Analysis (EDA) is used to understand datasets through statistical summaries and visualizations.
+
+4. Feature Engineering
+
+Feature engineering involves creating, transforming, or selecting input variables to improve machine learning model performance.
+
+5. Model Development
+
+Machine learning algorithms are trained using prepared datasets to identify patterns and generate predictions.
+
+6. Model Evaluation
+
+Models are evaluated using appropriate performance metrics to determine how well they generalize to unseen data.
+
+7. Deployment
+
+A trained model can be deployed through an API, web application, or other software system.
+
+COMMON DATA SCIENCE TOOLS
+
+- Python is used for programming and data analysis.
+- NumPy supports numerical computations.
+- Pandas provides tools for data manipulation and analysis.
+- Matplotlib supports data visualization.
+- Scikit-learn provides machine learning algorithms and utilities.
+
+DATA PREPROCESSING
+
+Data preprocessing prepares raw data for analysis and machine learning.
+
+Common preprocessing operations include:
+- Handling missing values.
+- Removing duplicate records.
+- Encoding categorical variables.
+- Scaling numerical features.
+- Splitting data into training and testing sets.

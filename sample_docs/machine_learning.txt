@@ -1,0 +1,54 @@
+
+INTRODUCTION TO MACHINE LEARNING
+
+Machine learning is a branch of artificial intelligence that enables computers to learn patterns from data and make predictions or decisions without being explicitly programmed for every task.
+
+TYPES OF MACHINE LEARNING
+
+1. Supervised Learning
+
+Supervised learning uses labeled training data. Each training example contains input features and a known target output.
+
+Common supervised learning algorithms include:
+- Linear Regression
+- Logistic Regression
+- Decision Trees
+- Random Forest
+- Support Vector Machines
+
+2. Unsupervised Learning
+
+Unsupervised learning works with unlabeled data. Its goal is to discover hidden patterns, structures, or groups.
+
+Common unsupervised learning algorithms include:
+- K-Means Clustering
+- Hierarchical Clustering
+- Principal Component Analysis (PCA)
+
+3. Reinforcement Learning
+
+Reinforcement learning involves an agent interacting with an environment. The agent receives rewards or penalties based on its actions and learns a strategy to maximize cumulative rewards.
+
+MODEL TRAINING AND EVALUATION
+
+A dataset is commonly divided into training, validation, and test sets.
+
+- Training data is used to teach the model.
+- Validation data helps tune model parameters and select suitable configurations.
+- Test data evaluates the final model on previously unseen examples.
+
+OVERFITTING AND UNDERFITTING
+
+Overfitting occurs when a model learns the training data too closely, including noise and irrelevant details. It may perform poorly on unseen data.
+
+Underfitting occurs when a model is too simple to capture important patterns in the training data.
+
+MODEL PERFORMANCE METRICS
+
+Accuracy measures the proportion of correct predictions.
+
+Precision measures the proportion of positive predictions that are actually positive.
+
+Recall measures the proportion of actual positive cases that are correctly identified.
+
+The F1-score is the harmonic mean of precision and recall.
