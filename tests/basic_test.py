@@ -95,6 +95,17 @@ def test_process_document(tmp_path):
     assert "text" in chunks[0]
 
 
+def test_process_document_uses_source_name(tmp_path):
+    # Uploaded files are saved under a temp name, so the real
+    # filename has to be passed in for citations to be correct.
+    file = tmp_path / "tmpab12cd.txt"
+    file.write_text("Some policy text for testing.", encoding="utf-8")
+
+    chunks = process_document(file, source_name="hr_policy.txt")
+
+    assert chunks[0]["source"] == "hr_policy.txt"
+
+
 def test_process_empty_document(tmp_path):
     file = tmp_path / "empty.txt"
     file.write_text("", encoding="utf-8")
