@@ -1,7 +1,9 @@
+import argparse
 import json
 import re
 from pathlib import Path
 
+from app.config import SIMILARITY_THRESHOLD, TOP_K
 from app.ingest import process_document
 from app.retrieve import VectorRetriever
 from app.generate import AnswerGenerator
@@ -10,6 +12,8 @@ from app.generate import AnswerGenerator
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SAMPLE_DOCS_DIR = PROJECT_ROOT / "sample_docs"
 QUESTIONS_FILE = PROJECT_ROOT / "eval" / "questions.json"
+
+SWEEP_THRESHOLDS = [0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50]
 
 
 def load_questions():
@@ -46,19 +50,18 @@ def load_sample_documents():
     return all_chunks
 
 
+def tokenize(text):
+    return re.findall(r"\b\w+\b", text.lower())
+
+
 def calculate_token_f1(expected, actual):
-    """Calculate lexical token-level F1 between two answers."""
+    """Lexical token-level F1 between two answers (rough, secondary metric)."""
 
-    tokenize = lambda text: re.findall(r"\b\w+\b", text.lower())
+    expected_set = set(tokenize(expected))
+    actual_set = set(tokenize(actual))
 
-    expected_tokens = tokenize(expected)
-    actual_tokens = tokenize(actual)
-
-    if not expected_tokens or not actual_tokens:
+    if not expected_set or not actual_set:
         return 0.0
-
-    expected_set = set(expected_tokens)
-    actual_set = set(actual_tokens)
 
     common = expected_set.intersection(actual_set)
 
@@ -69,6 +72,19 @@ def calculate_token_f1(expected, actual):
     recall = len(common) / len(expected_set)
 
     return 2 * precision * recall / (precision + recall)
+
+
+def keyword_fraction(text, keywords):
+    """Fraction of the expected keywords that appear in the text."""
+
+    if not keywords:
+        return 1.0
+
+    text = text.lower()
+
+    found = sum(1 for keyword in keywords if keyword.lower() in text)
+
+    return found / len(keywords)
 
 
 def is_abstention(answer):
@@ -91,7 +107,116 @@ def is_abstention(answer):
     return any(phrase in answer for phrase in refusal_phrases)
 
 
-def run_evaluation():
+def retrieval_hit(question_data, retrieved_chunks):
+    """Did the retrieved chunks actually contain the needed evidence?
+
+    Uses the question's `keywords` (all must appear in the retrieved text).
+    If `expected_documents` is given, every listed document must be retrieved.
+    Falls back to a document-level check when neither is provided.
+    """
+
+    if not retrieved_chunks:
+        return False
+
+    sources = {chunk["source"] for chunk in retrieved_chunks}
+    retrieved_text = " ".join(
+        chunk["text"] for chunk in retrieved_chunks
+    ).lower()
+
+    keywords = question_data.get("keywords", [])
+    required_documents = question_data.get("expected_documents", [])
+
+    if keywords and not all(k.lower() in retrieved_text for k in keywords):
+        return False
+
+    if required_documents and not set(required_documents) <= sources:
+        return False
+
+    if not keywords and not required_documents:
+        return question_data.get("document") in sources
+
+    return True
+
+
+def top_score(retriever, question):
+    """Best similarity score for a question, with no threshold applied."""
+
+    results = retriever.retrieve(
+        query=question,
+        top_k=TOP_K,
+        threshold=-1.0
+    )
+
+    return results[0]["similarity"] if results else 0.0
+
+
+def run_threshold_sweep(retriever, questions):
+    """Show how different thresholds behave, without calling the LLM."""
+
+    answerable = []
+    unanswerable = []
+
+    for question_data in questions:
+        score = top_score(retriever, question_data["question"])
+
+        if question_data["category"] == "unanswerable":
+            unanswerable.append((question_data, score))
+        else:
+            answerable.append((question_data, score))
+
+    print("\n========== THRESHOLD SWEEP (no LLM calls) ==========\n")
+
+    print("Top similarity per question:")
+
+    for question_data, score in answerable:
+        print(
+            f"  [answerable]   Q{question_data['id']:>2}  "
+            f"{score:.3f}  {question_data['question']}"
+        )
+
+    for question_data, score in unanswerable:
+        subtype = question_data.get("subtype", "")
+        print(
+            f"  [unanswerable] Q{question_data['id']:>2}  "
+            f"{score:.3f}  {question_data['question']}  ({subtype})"
+        )
+
+    near_miss_total = sum(
+        1 for q, _ in unanswerable if q.get("subtype") == "near_miss"
+    )
+
+    print("\nthreshold | false refusals | correct refusals | near-miss refused")
+    print("----------+----------------+------------------+------------------")
+
+    for threshold in SWEEP_THRESHOLDS:
+
+        false_refusals = sum(
+            1 for _, score in answerable if score < threshold
+        )
+
+        correct_refusals = sum(
+            1 for _, score in unanswerable if score < threshold
+        )
+
+        near_miss_refused = sum(
+            1 for q, score in unanswerable
+            if q.get("subtype") == "near_miss" and score < threshold
+        )
+
+        print(
+            f"{threshold:>9.2f} | "
+            f"{false_refusals:>6}/{len(answerable):<7} | "
+            f"{correct_refusals:>8}/{len(unanswerable):<8} | "
+            f"{near_miss_refused:>8}/{near_miss_total:<8}"
+        )
+
+    print(
+        "\nPick the threshold with few false refusals and many correct "
+        "refusals, then set it in app/config.py."
+    )
+
+
+def run_evaluation(sweep_only=False):
 
     print("\n========== VERITY EVALUATION ==========\n")
 
@@ -100,16 +225,26 @@ def run_evaluation():
     all_chunks = load_sample_documents()
 
     retriever = VectorRetriever()
-    generator = AnswerGenerator()
-
     retriever.build_index(all_chunks)
 
-    print("\nStarting evaluation...\n")
+    run_threshold_sweep(retriever, questions)
 
-    retrieval_successes = 0
-    answer_scores = []
-    abstention_successes = 0
-    abstention_total = 0
+    if sweep_only:
+        return
+
+    generator = AnswerGenerator()
+
+    print(f"\nRunning full evaluation with threshold = {SIMILARITY_THRESHOLD}\n")
+
+    retrieval_hits = 0
+    false_refusals = 0
+    f1_scores = []
+    keyword_scores = []
+    correct_refusals = 0
+    near_miss_correct = 0
+    near_miss_total = 0
+    answerable_total = 0
+    unanswerable_total = 0
 
     for question_data in questions:
 
@@ -122,8 +257,8 @@ def run_evaluation():
 
         retrieved_chunks = retriever.retrieve(
             query=question,
-            top_k=3,
-            threshold=0.0
+            top_k=TOP_K,
+            threshold=SIMILARITY_THRESHOLD
         )
 
         answer = generator.generate_answer(
@@ -131,90 +266,122 @@ def run_evaluation():
             retrieved_chunks=retrieved_chunks
         )
 
-        expected_documents = question_data.get(
-            "expected_documents",
-            [question_data["document"]]
-            if question_data.get("document")
-            else []
-        )
+        abstained = is_abstention(answer)
 
         retrieved_sources = {
             chunk["source"] for chunk in retrieved_chunks
         }
 
-        if category != "unanswerable":
-
-            if retrieved_sources.intersection(expected_documents):
-                retrieval_successes += 1
-
-        abstained = is_abstention(answer)
-
         if category == "unanswerable":
 
-            abstention_total += 1
+            unanswerable_total += 1
+
+            is_near_miss = question_data.get("subtype") == "near_miss"
+
+            if is_near_miss:
+                near_miss_total += 1
 
             if abstained:
-                abstention_successes += 1
+                correct_refusals += 1
+
+                if is_near_miss:
+                    near_miss_correct += 1
 
             print("Expected: Abstain")
+            print(f"Generated answer: {answer}")
             print(f"Abstained correctly: {abstained}")
 
         else:
 
-            score = calculate_token_f1(
-                expected_answer,
-                answer
-            )
+            answerable_total += 1
 
-            answer_scores.append(score)
+            hit = retrieval_hit(question_data, retrieved_chunks)
+
+            if hit:
+                retrieval_hits += 1
+
+            if abstained:
+                false_refusals += 1
+
+            f1 = calculate_token_f1(expected_answer, answer)
+            f1_scores.append(f1)
+
+            keyword_score = keyword_fraction(
+                answer,
+                question_data.get("keywords", [])
+            )
+            keyword_scores.append(keyword_score)
 
             print(f"Expected answer: {expected_answer}")
             print(f"Generated answer: {answer}")
-            print(f"Answer token F1: {score:.2f}")
+            print(f"Retrieval hit: {hit}")
+            print(f"Wrongly refused: {abstained}")
+            print(f"Answer keyword match: {keyword_score * 100:.0f}%")
+            print(f"Answer token F1: {f1:.2f}")
 
         print(f"Retrieved sources: {retrieved_sources}")
         print("-" * 50)
 
-    answerable_total = len(questions) - abstention_total
+    def percent(part, whole):
+        return part / whole * 100 if whole else 0.0
 
-    retrieval_rate = (
-        retrieval_successes / answerable_total * 100
-        if answerable_total else 0
+    average_f1 = (
+        sum(f1_scores) / len(f1_scores) * 100 if f1_scores else 0.0
     )
 
-    average_answer_score = (
-        sum(answer_scores) / len(answer_scores) * 100
-        if answer_scores else 0
-    )
-
-    abstention_accuracy = (
-        abstention_successes / abstention_total * 100
-        if abstention_total else 0
+    average_keywords = (
+        sum(keyword_scores) / len(keyword_scores) * 100
+        if keyword_scores else 0.0
     )
 
     print("\n========== EVALUATION RESULTS ==========\n")
 
-    print(f"Total questions: {len(questions)}")
-
+    print(f"Threshold: {SIMILARITY_THRESHOLD}   Top-k: {TOP_K}")
     print(
-        f"Retrieval success: "
-        f"{retrieval_successes}/{answerable_total} "
-        f"({retrieval_rate:.2f}%)"
+        f"Questions: {len(questions)} "
+        f"({answerable_total} answerable, {unanswerable_total} unanswerable)"
     )
 
     print(
-        f"Average answer token F1: "
-        f"{average_answer_score:.2f}%"
+        f"\nRetrieval hit (evidence in retrieved text): "
+        f"{retrieval_hits}/{answerable_total} "
+        f"({percent(retrieval_hits, answerable_total):.1f}%)"
     )
 
     print(
-        f"Abstention accuracy: "
-        f"{abstention_successes}/{abstention_total} "
-        f"({abstention_accuracy:.2f}%)"
+        f"False refusals (answerable but refused): "
+        f"{false_refusals}/{answerable_total} "
+        f"({percent(false_refusals, answerable_total):.1f}%)"
     )
+
+    print(
+        f"Correct refusals (unanswerable): "
+        f"{correct_refusals}/{unanswerable_total} "
+        f"({percent(correct_refusals, unanswerable_total):.1f}%)"
+    )
+
+    print(
+        f"  of which near-miss: "
+        f"{near_miss_correct}/{near_miss_total} "
+        f"({percent(near_miss_correct, near_miss_total):.1f}%)"
+    )
+
+    print(f"\nAnswer keyword match (avg): {average_keywords:.1f}%")
+    print(f"Answer token F1 (avg, rough): {average_f1:.1f}%")
 
     print("\n========================================")
 
 
 if __name__ == "__main__":
-    run_evaluation()
+
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument(
+        "--sweep-only",
+        action="store_true",
+        help="Only run the threshold sweep (fast, no LLM calls)."
+    )
+
+    args = parser.parse_args()
+
+    run_evaluation(sweep_only=args.sweep_only)
