@@ -4,6 +4,7 @@ from pathlib import Path
 import shutil
 import tempfile
 
+from app.config import TOP_K, SIMILARITY_THRESHOLD
 from app.ingest import process_document
 from app.retrieve import VectorRetriever
 from app.generate import AnswerGenerator
@@ -19,6 +20,9 @@ app = FastAPI(
 retriever = VectorRetriever()
 generator = AnswerGenerator()
 
+# Chunks from every ingested document, so uploading a second file
+# adds to the index instead of replacing the first one.
+all_chunks: list[dict] = []
 
 
 class QuestionRequest(BaseModel):
@@ -61,7 +65,14 @@ async def ingest_document(file: UploadFile = File(...)):
             shutil.copyfileobj(file.file, temp_file)
             temp_path = Path(temp_file.name)
 
-        chunks = process_document(temp_path)
+        # Use the uploaded filename, not the temp file's name,
+        # so citations show the document the user actually uploaded.
+        source_name = Path(file.filename).name
+
+        chunks = process_document(
+            temp_path,
+            source_name=source_name
+        )
 
         if not chunks:
             raise HTTPException(
@@ -69,12 +80,20 @@ async def ingest_document(file: UploadFile = File(...)):
                 detail="The uploaded document contains no extractable text."
             )
 
-        retriever.build_index(chunks)
+        # Re-uploading a file replaces its old chunks instead of duplicating them.
+        all_chunks[:] = [
+            chunk for chunk in all_chunks
+            if chunk["source"] != source_name
+        ]
+        all_chunks.extend(chunks)
+
+        retriever.build_index(all_chunks)
 
         return {
             "message": "Document ingested successfully!",
-            "filename": file.filename,
-            "total_chunks": len(chunks)
+            "filename": source_name,
+            "total_chunks": len(chunks),
+            "documents_loaded": len({c["source"] for c in all_chunks})
         }
 
     except HTTPException:
@@ -114,8 +133,8 @@ def ask_question(request: QuestionRequest):
 
         retrieved_chunks = retriever.retrieve(
             query=question,
-            top_k=3,
-            threshold=0.0
+            top_k=TOP_K,
+            threshold=SIMILARITY_THRESHOLD
         )
 
         answer = generator.generate_answer(
